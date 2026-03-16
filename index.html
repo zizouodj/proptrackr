@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PropTrackr — Prop Firm Account Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --green:#10b981;--amber:#f59e0b;--red:#ef4444;--blue:#3b82f6;--purple:#8b5cf6;
+  --bg:#ffffff;--bg2:#f8fafc;--bg3:#f1f5f9;
+  --text:#0f172a;--text2:#64748b;--text3:#94a3b8;
+  --border:rgba(0,0,0,0.1);--border2:rgba(0,0,0,0.18);
+  --radius:8px;--radius-lg:12px;
+  --font:'Inter',system-ui,sans-serif;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#0f172a;--bg2:#1e293b;--bg3:#0f172a;
+  --text:#f1f5f9;--text2:#94a3b8;--text3:#64748b;
+  --border:rgba(255,255,255,0.1);--border2:rgba(255,255,255,0.18);
+}}
+body{font-family:var(--font);background:var(--bg3);color:var(--text);min-height:100vh}
+.app{max-width:980px;margin:0 auto}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border);background:var(--bg);position:sticky;top:0;z-index:10}
+.logo{font-size:17px;font-weight:600;letter-spacing:-0.5px;color:var(--text)}.logo span{color:var(--green)}
+.nav{display:flex;gap:2px}
+.nav-btn{padding:6px 12px;border-radius:var(--radius);border:none;background:transparent;font-size:13px;cursor:pointer;color:var(--text2);font-family:var(--font);transition:all 0.15s}
+.nav-btn.active{background:var(--bg2);color:var(--text);font-weight:500}
+.nav-btn:hover:not(.active){color:var(--text);background:var(--bg2)}
+.content{padding:20px}
+.btn{padding:7px 14px;border-radius:var(--radius);border:1px solid var(--border2);background:transparent;color:var(--text);font-size:12px;cursor:pointer;font-family:var(--font);transition:all 0.15s}
+.btn:hover{background:var(--bg2)}
+.btn-green{background:var(--green);border-color:var(--green);color:#fff}.btn-green:hover{background:#0ea573}
+.btn-sm{padding:5px 10px;font-size:11px}
+.btn-red{color:var(--red);border-color:rgba(239,68,68,0.4)}.btn-red:hover{background:rgba(239,68,68,0.08)}
+.stats-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.stat-card{background:var(--bg2);border-radius:var(--radius);padding:12px 14px;border:1px solid var(--border)}
+.stat-lbl{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px}
+.stat-val{font-size:22px;font-weight:600;color:var(--text)}
+.green{color:var(--green)!important}.amber{color:var(--amber)!important}.red{color:var(--red)!important}.blue{color:var(--blue)!important}
+.accounts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.acc-card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;cursor:pointer;transition:border-color 0.15s}
+.acc-card:hover{border-color:var(--border2)}
+.acc-card.healthy{border-left:3px solid var(--green)}
+.acc-card.at-risk{border-left:3px solid var(--amber)}
+.acc-card.danger{border-left:3px solid var(--red)}
+.acc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.badge{font-size:11px;padding:3px 8px;border-radius:20px;font-weight:500}
+.bal{font-size:24px;font-weight:600;margin-bottom:2px}
+.sub{font-size:12px;color:var(--text2);margin-bottom:10px}
+.bar-wrap{height:5px;background:var(--bg2);border-radius:4px;overflow:hidden;margin-bottom:8px}
+.bar-fill{height:5px;border-radius:4px;transition:width 0.3s}
+.info-row{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:3px}
+.info-row b{color:var(--text);font-weight:500}
+.days-pip{display:inline-flex;gap:3px;margin:8px 0}
+.pip{width:18px;height:18px;border-radius:50%;font-size:9px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);color:var(--text3)}
+.pip.done{background:var(--green);border-color:var(--green);color:#fff}
+.tag{font-size:11px;padding:3px 8px;border-radius:20px;border:1px solid var(--border);color:var(--text2);display:inline-block}
+.tag.elig{border-color:var(--green);color:var(--green);background:rgba(16,185,129,.08)}
+.tag.not-elig{border-color:var(--amber);color:var(--amber);background:rgba(245,158,11,.08)}
+.tag.locked{border-color:var(--blue);color:var(--blue);background:rgba(59,130,246,.08)}
+.acc-actions{display:flex;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+.modal{background:var(--bg);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:22px;width:100%;max-width:500px;max-height:88vh;overflow-y:auto}
+.modal h2{font-size:15px;font-weight:600;margin-bottom:16px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:var(--text2);margin-bottom:3px}
+.field input,.field select,.field textarea{width:100%;padding:8px 10px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-size:13px;font-family:var(--font)}
+.field textarea{resize:vertical;min-height:70px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.section-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.section-hdr h3{font-size:14px;font-weight:600;color:var(--text)}
+.table-wrap{border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;font-weight:500;color:var(--text2);text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--bg2)}
+td{padding:9px 12px;border-bottom:1px solid var(--border);color:var(--text)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg2)}
+.alert-card{border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;background:var(--bg)}
+.alert-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.empty-state{text-align:center;padding:3rem;color:var(--text2);font-size:13px;background:var(--bg);border-radius:var(--radius-lg);border:1px solid var(--border)}
+.calc-box{background:var(--bg2);border-radius:var(--radius);padding:14px;margin-top:12px;border:1px solid var(--border)}
+.calc-row{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}
+.calc-row.total{font-weight:600;border-top:1px solid var(--border);margin-top:6px;padding-top:8px}
+.checklist{margin:0 0 14px;padding:0;list-style:none}
+.checklist li{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--border);color:var(--text2)}
+.checklist li:last-child{border-bottom:none}
+.chk{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0}
+.chk.ok{background:var(--green);color:#fff}
+.chk.no{background:var(--bg2);border:1px solid var(--border2);color:var(--text3)}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.ds{background:var(--bg2);border-radius:var(--radius);padding:10px 12px;border:1px solid var(--border)}
+.ds-lbl{font-size:11px;color:var(--text2);margin-bottom:2px}
+.ds-val{font-size:16px;font-weight:600}
+.firm-preset{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.preset-btn{padding:8px;border-radius:var(--radius);border:1px solid var(--border);background:transparent;font-size:12px;cursor:pointer;color:var(--text2);font-family:var(--font);text-align:center;transition:all 0.15s}
+.preset-btn:hover,.preset-btn.sel{border-color:var(--green);color:var(--green);background:rgba(16,185,129,.06)}
+.hero{text-align:center;padding:4rem 2rem;background:var(--bg);border-radius:var(--radius-lg);border:1px solid var(--border);margin-bottom:20px}
+.hero h1{font-size:28px;font-weight:700;letter-spacing:-0.5px;margin-bottom:8px}
+.hero p{color:var(--text2);font-size:15px;margin-bottom:20px}
+.landing-features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.feat{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px}
+.feat-icon{font-size:20px;margin-bottom:8px}
+.feat h4{font-size:13px;font-weight:600;margin-bottom:4px}
+.feat p{font-size:12px;color:var(--text2);line-height:1.5}
+@media(max-width:600px){
+  .stats-row{grid-template-columns:repeat(2,1fr)}
+  .landing-features{grid-template-columns:1fr}
+  .row2{grid-template-columns:1fr}
+  .nav-btn{padding:6px 8px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="root"><div style="text-align:center;padding:4rem;color:var(--text2)">Loading PropTrackr...</div></div>
+<script>
+const FIRMS={
+  lucidflex:{label:"LucidFlex",color:"#10b981",presets:{25000:{minDaily:100,maxPayout:1000,mllOffset:2000},50000:{minDaily:150,maxPayout:2000,mllOffset:2000},100000:{minDaily:200,maxPayout:2500,mllOffset:3000},150000:{minDaily:250,maxPayout:3000,mllOffset:3500}}},
+  ftmo:{label:"FTMO",color:"#3b82f6",presets:{}},
+  mff:{label:"MyFundedFutures",color:"#f97316",presets:{}},
+  the5ers:{label:"The5%ers",color:"#8b5cf6",presets:{}},
+  topstep:{label:"TopStep",color:"#ec4899",presets:{}},
+  custom:{label:"Custom",color:"#94a3b8",presets:{}}
+};
+const fmt=n=>isNaN(n)?0:Math.round(Math.abs(n)).toLocaleString("en-US");
+let S={tab:"dashboard",accounts:[],trades:[],payouts:[],modal:null,form:{},detailId:null,journalFilter:"all",chart:null};
+const ACCT_KEY="proptrackr-accounts";
+const TRADE_KEY="proptrackr-trades";
+const PAYOUT_KEY="proptrackr-payouts";
+function saveLS(){try{localStorage.setItem(ACCT_KEY,JSON.stringify(S.accounts));localStorage.setItem(TRADE_KEY,JSON.stringify(S.trades));localStorage.setItem(PAYOUT_KEY,JSON.stringify(S.payouts));}catch(e){}}
+function loadLS(){try{const a=localStorage.getItem(ACCT_KEY);const t=localStorage.getItem(TRADE_KEY);const p=localStorage.getItem(PAYOUT_KEY);if(a)S.accounts=JSON.parse(a);if(t)S.trades=JSON.parse(t);if(p)S.payouts=JSON.parse(p);}catch(e){}}
+function getStatus(acc){const buf=acc.balance-acc.mll;if(buf<=0)return"danger";if(buf<acc.size*0.025)return"at-risk";return"healthy";}
+function isEligible(acc){return acc.tradingDays>=5&&acc.cycleProfit>0;}
+function getMaxPayout(acc){const profit=acc.balance-acc.size;if(profit<=0)return 0;return Math.min(acc.maxPayout,profit*0.5);}
+function setTab(t){S.tab=t;S.modal=null;S.detailId=null;render();}
+function closeModal(){S.modal=null;render();}
+function closeDetail(){S.detailId=null;render();}
+function openAdd(){S.form={firm:"lucidflex",label:"",size:50000,balance:50000,mll:48000,mllLocked:false,tradingDays:0,cycleProfit:0,payoutsTaken:0,minDailyProfit:150,maxPayout:2000};S.modal="add";render();}
+function openEdit(id){const a=S.accounts.find(x=>x.id===id);if(!a)return;S.form={...a};S.modal="edit";S.detailId=null;render();}
+function openAddTrade(){S.form={accountId:S.accounts[0]?.id||"",date:new Date().toISOString().slice(0,10),profit:0,note:""};S.modal="addtrade";render();}
+function openAddPayout(accId){const acc=S.accounts.find(a=>a.id===accId);if(!acc)return;S.form={accountId:accId,amount:Math.min(500,getMaxPayout(acc)),date:new Date().toISOString().slice(0,10)};S.modal="addpayout";S.detailId=null;render();}
+function setForm(k,v){S.form[k]=v;render();}
+function applyPreset(firm,size){const f=FIRMS[firm];if(!f||!f.presets[size])return;const p=f.presets[size];S.form.minDailyProfit=p.minDaily;S.form.maxPayout=p.maxPayout;S.form.mll=size-p.mllOffset;render();}
+function saveAcc(){const f=S.form;if(S.modal==="add"){S.accounts.push({...f,id:Date.now(),label:f.label||(FIRMS[f.firm]?.label+" #"+(S.accounts.length+1)),createdAt:Date.now()});}else{S.accounts=S.accounts.map(a=>a.id===f.id?{...f}:a);}S.modal=null;saveLS();render();}
+function deleteAcc(id){if(!confirm("Remove this account?"))return;S.accounts=S.accounts.filter(a=>a.id!==id);S.trades=S.trades.filter(t=>t.accountId!==id);S.payouts=S.payouts.filter(p=>p.accountId!==id);if(S.detailId===id)S.detailId=null;saveLS();render();}
+function saveTrade(){const f=S.form;const trade={id:Date.now(),accountId:+f.accountId,date:f.date,profit:+f.profit,note:f.note};S.trades.unshift(trade);const acc=S.accounts.find(a=>a.id===trade.accountId);if(acc){acc.balance+=trade.profit;acc.cycleProfit+=trade.profit;if(trade.profit>=acc.minDailyProfit&&acc.tradingDays<5)acc.tradingDays++;if(!acc.mllLocked){const nf=acc.balance-acc.size*0.04;if(nf>acc.mll)acc.mll=nf;}}S.modal=null;saveLS();render();}
+function savePayout(){const f=S.form;const acc=S.accounts.find(a=>a.id===+f.accountId);if(!acc)return;const amount=+f.amount;const payout={id:Date.now(),accountId:+f.accountId,amount,traderGets:amount*0.9,date:f.date,balanceBefore:acc.balance,balanceAfter:acc.balance-amount};S.payouts.unshift(payout);acc.balance-=amount;acc.payoutsTaken=(acc.payoutsTaken||0)+1;acc.cycleProfit=0;acc.tradingDays=0;acc.mllLocked=true;S.modal=null;saveLS();render();}
+function getAlerts(){const alerts=[];S.accounts.forEach(acc=>{const buf=acc.balance-acc.mll;const status=getStatus(acc);if(status==="danger")alerts.push({type:"danger",msg:`${acc.label} — balance at or below MLL floor! Risk of breach.`});else if(status==="at-risk")alerts.push({type:"amber",msg:`${acc.label} — buffer critically low ($${fmt(buf)}). Trade carefully.`});if(isEligible(acc)&&getMaxPayout(acc)>=500)alerts.push({type:"green",msg:`${acc.label} — payout eligible! Up to $${fmt(getMaxPayout(acc))} available.`});if((acc.payoutsTaken||0)>=5)alerts.push({type:"blue",msg:`${acc.label} — ${6-(acc.payoutsTaken||0)} payout slot(s) left before going live.`});});return alerts;}
+function calcSimHtml(acc,pa){const afterBal=acc.balance-pa;const afterBuf=afterBal-acc.mll;const toTarget=Math.max(0,acc.mll+2000+pa-acc.balance);return`<div class="calc-row"><span>Payout amount</span><span class="green">$${fmt(pa)}</span></div><div class="calc-row"><span>You receive (90%)</span><span class="green">$${fmt(pa*0.9)}</span></div><div class="calc-row"><span>Balance after</span><span>$${fmt(afterBal)}</span></div><div class="calc-row"><span>Buffer after</span><span style="color:${afterBuf<1000?"var(--amber)":"var(--green)"}">$${fmt(afterBuf)}</span></div><div class="calc-row total"><span>Profit needed for $2k buffer</span><span>${toTarget>0?"$"+fmt(toTarget)+" more":"✓ Already have it"}</span></div>`;}
+window.updatePaySim=function(v){const acc=S.accounts.find(a=>a.id===S.detailId);if(!acc)return;const box=document.getElementById("calcBox");if(box)box.innerHTML=calcSimHtml(acc,+v);}
+function drawChart(){setTimeout(()=>{const canvas=document.getElementById("profitChart");if(!canvas)return;if(S.chart){S.chart.destroy();S.chart=null;}const labels=S.accounts.map(a=>a.label||(FIRMS[a.firm]?.label||"Account"));const profits=S.accounts.map(a=>a.balance-a.size);const colors=profits.map(p=>p>=0?"#10b981":"#ef4444");S.chart=new Chart(canvas,{type:"bar",data:{labels,datasets:[{label:"Profit",data:profits,backgroundColor:colors,borderRadius:6,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:"y",plugins:{legend:{display:false}},scales:{x:{grid:{color:"rgba(128,128,128,0.1)"},ticks:{color:"#888",callback:v=>"$"+Math.round(Math.abs(v)).toLocaleString()}},y:{grid:{display:false},ticks:{color:"#888",font:{size:11}}}}}});},100);}
+
+function renderDashboard(){
+  const totalBalance=S.accounts.reduce((s,a)=>s+a.balance,0);
+  const totalProfit=S.accounts.reduce((s,a)=>s+(a.balance-a.size),0);
+  const eligibleCount=S.accounts.filter(isEligible).length;
+  const alerts=getAlerts();
+  const totalPayouts=S.payouts.reduce((s,p)=>s+(p.traderGets||0),0);
+  let html=`<div class="stats-row"><div class="stat-card"><div class="stat-lbl">Total balance</div><div class="stat-val">$${fmt(totalBalance)}</div></div><div class="stat-card"><div class="stat-lbl">Total profit</div><div class="stat-val ${totalProfit>=0?"green":"red"}">${totalProfit>=0?"+":"-"}$${fmt(Math.abs(totalProfit))}</div></div><div class="stat-card"><div class="stat-lbl">Earned (payouts)</div><div class="stat-val green">$${fmt(totalPayouts)}</div></div><div class="stat-card"><div class="stat-lbl">Eligible now</div><div class="stat-val ${eligibleCount>0?"green":"amber"}">${eligibleCount}/${S.accounts.length}</div></div></div>`;
+  if(alerts.length){html+=`<div class="section-hdr"><h3>Alerts (${alerts.length})</h3></div>`;alerts.forEach(al=>{const col=al.type==="danger"?"var(--red)":al.type==="amber"?"var(--amber)":al.type==="green"?"var(--green)":"var(--blue)";html+=`<div class="alert-card"><div class="alert-dot" style="background:${col}"></div><span style="font-size:13px">${al.msg}</span></div>`;});html+=`<div style="margin-bottom:16px"></div>`;}
+  html+=`<div class="section-hdr"><h3>Profit overview</h3></div><div style="position:relative;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:16px;height:${Math.max(180,S.accounts.length*48+60)}px"><canvas id="profitChart"></canvas></div>`;
+  if(S.payouts.length){html+=`<div class="section-hdr"><h3>Recent payouts</h3></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Account</th><th>Amount</th><th>You received</th><th>Balance after</th></tr></thead><tbody>`;S.payouts.slice(0,5).forEach(p=>{const acc=S.accounts.find(a=>a.id===p.accountId);html+=`<tr><td>${p.date}</td><td>${acc?.label||"—"}</td><td>$${fmt(p.amount)}</td><td class="green" style="font-weight:600">$${fmt(p.traderGets)}</td><td>$${fmt(p.balanceAfter)}</td></tr>`;});html+=`</tbody></table></div>`;}
+  return html;
+}
+
+function renderAccounts(){
+  let html=`<div class="section-hdr"><h3>${S.accounts.length} account${S.accounts.length!==1?"s":""}</h3><button class="btn btn-green btn-sm" onclick="openAdd()">+ Add account</button></div>`;
+  if(!S.accounts.length)return html+`<div class="empty-state">No accounts yet. Add your first funded account to get started.</div>`;
+  html+=`<div class="accounts-grid">`;
+  S.accounts.forEach(acc=>{
+    const firm=FIRMS[acc.firm]||FIRMS.custom;
+    const status=getStatus(acc);
+    const elig=isEligible(acc);
+    const profit=acc.balance-acc.size;
+    const buf=acc.balance-acc.mll;
+    const bufPct=Math.max(0,Math.min(100,(buf/(acc.size*0.05))*100));
+    const barCol=status==="healthy"?"var(--green)":status==="at-risk"?"var(--amber)":"var(--red)";
+    let pips="";for(let i=0;i<5;i++)pips+=`<div class="pip ${i<acc.tradingDays?"done":""}">${i<acc.tradingDays?"✓":""}</div>`;
+    html+=`<div class="acc-card ${status}" onclick="S.detailId=${acc.id};render()">
+      <div class="acc-top"><span class="badge" style="background:${firm.color}20;color:${firm.color}">${firm.label}</span><span style="font-size:11px;color:var(--text2)">$${fmt(acc.size)}</span></div>
+      <div class="bal">$${fmt(acc.balance)}</div>
+      <div class="sub" style="color:${profit>=0?"var(--green)":"var(--red)"}">${profit>=0?"+":"-"}$${fmt(Math.abs(profit))} profit</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:4px">Buffer: $${fmt(buf)}</div>
+      <div class="bar-wrap"><div class="bar-fill" style="width:${bufPct}%;background:${barCol}"></div></div>
+      <div class="info-row"><span>MLL floor</span><b>$${fmt(acc.mll)}</b></div>
+      <div class="info-row"><span>Max payout</span><b>$${fmt(getMaxPayout(acc))}</b></div>
+      <div class="info-row"><span>Payouts taken</span><b>${acc.payoutsTaken||0}/6</b></div>
+      <div style="margin:8px 0 4px;font-size:11px;color:var(--text2)">Trading days (${acc.tradingDays}/5)</div>
+      <div class="days-pip">${pips}</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap"><span class="tag ${elig?"elig":"not-elig"}">${elig?"✓ Eligible":"✗ Not eligible"}</span>${acc.mllLocked?`<span class="tag locked">MLL locked</span>`:""}</div>
+      <div class="acc-actions" onclick="event.stopPropagation()">
+        <button class="btn btn-sm" onclick="openEdit(${acc.id})">Edit</button>
+        <button class="btn btn-sm btn-green" onclick="S.detailId=${acc.id};render()">Details</button>
+        <button class="btn btn-sm btn-red" onclick="deleteAcc(${acc.id})">Remove</button>
+      </div>
+    </div>`;
+  });
+  return html+"</div>";
+}
+
+function renderJournal(){
+  const filter=S.journalFilter;
+  const trades=filter==="all"?S.trades:S.trades.filter(t=>t.accountId===+filter);
+  const winRate=trades.length?Math.round((trades.filter(t=>t.profit>0).length/trades.length)*100):0;
+  const totalPnL=trades.reduce((s,t)=>s+t.profit,0);
+  let html=`<div class="section-hdr"><h3>Trade journal</h3><div style="display:flex;gap:6px"><select onchange="S.journalFilter=this.value;render()" style="font-size:12px;padding:5px 8px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg2);color:var(--text);font-family:var(--font)"><option value="all" ${filter==="all"?"selected":""}>All accounts</option>${S.accounts.map(a=>`<option value="${a.id}" ${filter==a.id?"selected":""}>${a.label}</option>`).join("")}</select><button class="btn btn-green btn-sm" onclick="openAddTrade()">+ Log trade</button></div></div>`;
+  if(trades.length){html+=`<div class="stats-row" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px"><div class="stat-card"><div class="stat-lbl">Total trades</div><div class="stat-val">${trades.length}</div></div><div class="stat-card"><div class="stat-lbl">Win rate</div><div class="stat-val ${winRate>=50?"green":"amber"}">${winRate}%</div></div><div class="stat-card"><div class="stat-lbl">Total P&L</div><div class="stat-val ${totalPnL>=0?"green":"red"}">${totalPnL>=0?"+":"-"}$${fmt(Math.abs(totalPnL))}</div></div></div>`;}
+  if(!trades.length)return html+`<div class="empty-state">No trades logged yet. Start tracking your performance.</div>`;
+  html+=`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Account</th><th>P&L</th><th>Note</th></tr></thead><tbody>`;
+  trades.forEach(t=>{const acc=S.accounts.find(a=>a.id===t.accountId);html+=`<tr><td>${t.date}</td><td>${acc?.label||"—"}</td><td style="color:${t.profit>=0?"var(--green)":"var(--red)"};font-weight:600">${t.profit>=0?"+":"-"}$${fmt(Math.abs(t.profit))}</td><td style="color:var(--text2)">${t.note||"—"}</td></tr>`;});
+  return html+"</tbody></table></div>";
+}
+
+function renderPayouts(){
+  let html=`<div class="section-hdr"><h3>Payout history</h3></div>`;
+  const totalEarned=S.payouts.reduce((s,p)=>s+(p.traderGets||0),0);
+  if(S.payouts.length){
+    html+=`<div class="stats-row" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat-card"><div class="stat-lbl">Total earned</div><div class="stat-val green">$${fmt(totalEarned)}</div></div><div class="stat-card"><div class="stat-lbl">Payouts taken</div><div class="stat-val">${S.payouts.length}</div></div><div class="stat-card"><div class="stat-lbl">Avg payout</div><div class="stat-val">$${fmt(totalEarned/S.payouts.length)}</div></div></div>`;
+    html+=`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Account</th><th>Requested</th><th>You received</th><th>Before</th><th>After</th></tr></thead><tbody>`;
+    S.payouts.forEach(p=>{const acc=S.accounts.find(a=>a.id===p.accountId);html+=`<tr><td>${p.date}</td><td>${acc?.label||"—"}</td><td>$${fmt(p.amount)}</td><td class="green" style="font-weight:600">$${fmt(p.traderGets)}</td><td>$${fmt(p.balanceBefore)}</td><td>$${fmt(p.balanceAfter)}</td></tr>`;});
+    html+=`</tbody></table></div>`;
+  } else {html+=`<div class="empty-state">No payouts recorded yet.</div>`;}
+  return html;
+}
+
+function renderDetail(){
+  const acc=S.accounts.find(a=>a.id===S.detailId);
+  if(!acc)return"";
+  const firm=FIRMS[acc.firm]||FIRMS.custom;
+  const profit=acc.balance-acc.size;
+  const buf=acc.balance-acc.mll;
+  const maxP=getMaxPayout(acc);
+  const elig=isEligible(acc);
+  const pa=Math.max(500,Math.min(maxP||500,500));
+  const accPayouts=S.payouts.filter(p=>p.accountId===acc.id);
+  return`<div class="overlay" onclick="closeDetail()"><div class="modal" onclick="event.stopPropagation()" style="max-width:520px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="margin:0">${acc.label||firm.label}</h2><span class="badge" style="background:${firm.color}20;color:${firm.color}">${firm.label}</span></div>
+    <div class="detail-grid">
+      <div class="ds"><div class="ds-lbl">Balance</div><div class="ds-val">$${fmt(acc.balance)}</div></div>
+      <div class="ds"><div class="ds-lbl">Profit</div><div class="ds-val" style="color:${profit>=0?"var(--green)":"var(--red)"}">${profit>=0?"+":"-"}$${fmt(Math.abs(profit))}</div></div>
+      <div class="ds"><div class="ds-lbl">MLL floor</div><div class="ds-val">$${fmt(acc.mll)}</div></div>
+      <div class="ds"><div class="ds-lbl">Buffer</div><div class="ds-val" style="color:${buf<acc.size*0.02?"var(--amber)":"var(--green)"}">$${fmt(buf)}</div></div>
+    </div>
+    <ul class="checklist">
+      <li><div class="chk ${acc.tradingDays>=5?"ok":"no"}">${acc.tradingDays>=5?"✓":"✗"}</div>${acc.tradingDays}/5 profitable trading days</li>
+      <li><div class="chk ${acc.cycleProfit>0?"ok":"no"}">${acc.cycleProfit>0?"✓":"✗"}</div>Positive cycle profit ($${fmt(acc.cycleProfit)})</li>
+      <li><div class="chk ${maxP>=500?"ok":"no"}">${maxP>=500?"✓":"✗"}</div>Min $500 payout available (max $${fmt(maxP)})</li>
+      <li><div class="chk ${(acc.payoutsTaken||0)<6?"ok":"no"}">${(acc.payoutsTaken||0)<6?"✓":"✗"}</div>${6-(acc.payoutsTaken||0)} payout slot(s) remaining</li>
+    </ul>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:6px">Payout simulator</div>
+    <input type="range" min="500" max="${Math.max(500,maxP)}" step="50" value="${pa}" id="paySlider" oninput="updatePaySim(this.value)" style="width:100%;margin-bottom:8px">
+    <div class="calc-box" id="calcBox">${calcSimHtml(acc,pa)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;border-top:1px solid var(--border);padding-top:14px">
+      <button class="btn btn-sm btn-green" onclick="openAddPayout(${acc.id})">Record payout</button>
+      <button class="btn btn-sm" onclick="openAddTrade()">Log trade</button>
+      <button class="btn btn-sm" onclick="openEdit(${acc.id})">Edit</button>
+      <button class="btn btn-sm" style="margin-left:auto" onclick="closeDetail()">Close</button>
+    </div>
+    ${accPayouts.length?`<div style="margin-top:14px"><div style="font-size:12px;color:var(--text2);margin-bottom:6px">Payouts from this account</div>${accPayouts.map(p=>`<div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px solid var(--border)"><span>${p.date}</span><span class="green" style="font-weight:600">+$${fmt(p.traderGets)}</span></div>`).join("")}</div>`:""}
+  </div></div>`;
+}
+
+function renderAddModal(){
+  const f=S.form;const isEdit=S.modal==="edit";
+  return`<div class="overlay" onclick="closeModal()"><div class="modal" onclick="event.stopPropagation()">
+    <h2>${isEdit?"Edit account":"Add funded account"}</h2>
+    <div style="margin-bottom:8px;font-size:12px;color:var(--text2)">Select prop firm</div>
+    <div class="firm-preset">${Object.entries(FIRMS).map(([k,v])=>`<button class="preset-btn ${f.firm===k?"sel":""}" onclick="setForm('firm','${k}');render()">${v.label}</button>`).join("")}</div>
+    <div class="row2">
+      <div class="field"><label>Account size</label><select onchange="setForm('size',+this.value);applyPreset('${f.firm}',+this.value)">${[25000,50000,100000,150000].map(s=>`<option value="${s}" ${f.size===s?"selected":""}>$${fmt(s)}</option>`).join("")}</select></div>
+      <div class="field"><label>Label</label><input type="text" placeholder="e.g. LucidFlex #2" value="${f.label||""}" oninput="setForm('label',this.value)"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Current balance ($)</label><input type="number" value="${f.balance}" oninput="setForm('balance',+this.value)"></div>
+      <div class="field"><label>MLL floor ($)</label><input type="number" value="${f.mll}" oninput="setForm('mll',+this.value)"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Min daily profit ($)</label><input type="number" value="${f.minDailyProfit}" oninput="setForm('minDailyProfit',+this.value)"></div>
+      <div class="field"><label>Max payout ($)</label><input type="number" value="${f.maxPayout}" oninput="setForm('maxPayout',+this.value)"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Profitable days (this cycle)</label><input type="number" min="0" max="5" value="${f.tradingDays}" oninput="setForm('tradingDays',+this.value)"></div>
+      <div class="field"><label>Cycle profit ($)</label><input type="number" value="${f.cycleProfit}" oninput="setForm('cycleProfit',+this.value)"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Payouts taken</label><input type="number" min="0" max="6" value="${f.payoutsTaken||0}" oninput="setForm('payoutsTaken',+this.value)"></div>
+      <div class="field"><label>MLL locked?</label><select onchange="setForm('mllLocked',this.value==='true')"><option value="false" ${!f.mllLocked?"selected":""}>No (trailing)</option><option value="true" ${f.mllLocked?"selected":""}>Yes (locked)</option></select></div>
+    </div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-green" onclick="saveAcc()">${isEdit?"Save changes":"Add account"}</button></div>
+  </div></div>`;
+}
+
+function renderTradeModal(){
+  const f=S.form;
+  return`<div class="overlay" onclick="closeModal()"><div class="modal" onclick="event.stopPropagation()">
+    <h2>Log trade</h2>
+    <div class="field"><label>Account</label><select onchange="setForm('accountId',+this.value)">${S.accounts.map(a=>`<option value="${a.id}" ${f.accountId===a.id?"selected":""}>${a.label||a.id}</option>`).join("")}</select></div>
+    <div class="row2">
+      <div class="field"><label>Date</label><input type="date" value="${f.date}" oninput="setForm('date',this.value)"></div>
+      <div class="field"><label>P&L ($)</label><input type="number" value="${f.profit}" oninput="setForm('profit',+this.value)" placeholder="e.g. 350 or -120"></div>
+    </div>
+    <div class="field"><label>Note (optional)</label><textarea placeholder="What happened today..." oninput="setForm('note',this.value)">${f.note||""}</textarea></div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-green" onclick="saveTrade()">Save trade</button></div>
+  </div></div>`;
+}
+
+function renderPayoutModal(){
+  const f=S.form;const acc=S.accounts.find(a=>a.id===+f.accountId);const maxP=acc?getMaxPayout(acc):0;
+  return`<div class="overlay" onclick="closeModal()"><div class="modal" onclick="event.stopPropagation()">
+    <h2>Record payout</h2>
+    <div class="field"><label>Account</label><select onchange="setForm('accountId',+this.value)">${S.accounts.map(a=>`<option value="${a.id}" ${f.accountId===a.id?"selected":""}>${a.label||a.id}</option>`).join("")}</select></div>
+    <div class="row2">
+      <div class="field"><label>Amount ($)</label><input type="number" min="500" max="${maxP}" value="${f.amount}" oninput="setForm('amount',+this.value)"></div>
+      <div class="field"><label>Date</label><input type="date" value="${f.date}" oninput="setForm('date',this.value)"></div>
+    </div>
+    ${acc?`<div class="calc-box" style="margin-top:0"><div class="calc-row"><span>You receive (90%)</span><span class="green">$${fmt(+f.amount*0.9)}</span></div><div class="calc-row"><span>Balance after</span><span>$${fmt(acc.balance-+f.amount)}</span></div><div class="calc-row"><span>Buffer after</span><span style="color:${(acc.balance-+f.amount-acc.mll)<1000?"var(--amber)":"var(--green)"}">$${fmt(acc.balance-+f.amount-acc.mll)}</span></div></div>`:""}
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-green" onclick="savePayout()">Confirm payout</button></div>
+  </div></div>`;
+}
+
+function render(){
+  let html=`<div class="topbar"><div class="logo">Prop<span>Trackr</span></div><nav class="nav"><button class="nav-btn ${S.tab==="dashboard"?"active":""}" onclick="setTab('dashboard')">Dashboard</button><button class="nav-btn ${S.tab==="accounts"?"active":""}" onclick="setTab('accounts')">Accounts</button><button class="nav-btn ${S.tab==="journal"?"active":""}" onclick="setTab('journal')">Journal</button><button class="nav-btn ${S.tab==="payouts"?"active":""}" onclick="setTab('payouts')">Payouts</button></nav></div><div class="content">`;
+  if(S.tab==="dashboard")html+=renderDashboard();
+  else if(S.tab==="accounts")html+=renderAccounts();
+  else if(S.tab==="journal")html+=renderJournal();
+  else if(S.tab==="payouts")html+=renderPayouts();
+  html+=`</div>`;
+  if(S.detailId&&!S.modal)html+=renderDetail();
+  if(S.modal==="add"||S.modal==="edit")html+=renderAddModal();
+  if(S.modal==="addtrade")html+=renderTradeModal();
+  if(S.modal==="addpayout")html+=renderPayoutModal();
+  document.getElementById("root").innerHTML=html;
+  if(S.tab==="dashboard")drawChart();
+}
+loadLS();render();
+</script>
+</body>
+</html>
